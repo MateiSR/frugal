@@ -1,7 +1,7 @@
 ---
 name: frugal
 description: Toggle frugal mode or show its token stats. Runs only when the user types /frugal.
-argument-hint: "[status | on|off [session|project|global] | stats [all]]"
+argument-hint: "[status | on|off [session|project|global] | stats [all] | clean [days]]"
 disable-model-invocation: true
 ---
 

@@ -116,4 +116,5 @@ For resumed turns via `SendMessage`, send only the delta: next package goal, Don
 - After each package lands, post a short update: what landed, commit hash, what is still weak, and one path worth opening if relevant. Do not wait unless `stops=each`.
 - Interrupt the user **only** for actions that spend money, risk data loss, or change requested scope—report the facts, hold only that action, and keep running unaffected streams. Never interrupt the user for internal file-boundary or wiring coordination.
 - Never claim unarrived results. A running agent is "still running".
+- After the final report, mark the run finished with `touch <run>/DONE` so `/frugal clean` can remove it.
 - End with: what changed, what to inspect first, decisions still open, and what was not verified.

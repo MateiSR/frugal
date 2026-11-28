@@ -77,6 +77,15 @@ Parsed from the raw prompt by the `UserPromptSubmit` hook (`/frugal` and `/fruga
 
 `skills/frugal/SKILL.md` exists so the command appears in autocomplete and still works if hooks are disabled. It has `disable-model-invocation: true` and runs `frugal.js cli --session <id> ...`.
 
+## Clean
+
+`/frugal clean [days]` (default 7) deletes, and lists, what nothing is using any more:
+
+- Orchestrate run directories under `<project>/.frugal/orchestrate/runs/` that contain a `DONE` file (written by the orchestrator after its final report) or whose newest file is older than `days`. A live run keeps writing logs to its `scratch/`, so its newest mtime stays fresh. There is no lockfile on purpose: a crashed session would leave one behind and the run would never be cleaned.
+- Session state files in the data directory not modified for `days`, except the current session's. A resumed session whose file is gone loses its session override and is told the rules again.
+
+`CONSTRAINTS.md`, the project and global settings and `log.jsonl` are never removed. `/frugal clean 0` removes every run that is not being written this instant, so do not use it while another session is orchestrating.
+
 ## Stats
 
 Source: Claude Code's session transcripts (`transcript_path` from hook input, and `<transcript minus .jsonl>/subagents/*.jsonl`). The transcript format is not documented by Anthropic and may change; the parser reads only `type`, `timestamp`, `message.id` and `message.usage`.

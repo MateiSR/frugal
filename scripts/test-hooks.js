@@ -80,6 +80,19 @@ async function main() {
       const r7 = runHook(['subagent'], { session_id: 's1', cwd: '/tmp/p', agent_type: 'frugal:stream-worker' }, env);
       assert.strictEqual(JSON.parse(r7.stdout).hookSpecificOutput.additionalContext, RULES);
 
+      // /frugal clean removes finished and idle runs, keeps active ones
+      const proj = path.join(tmp, 'clean-proj');
+      const runs = path.join(proj, '.frugal', 'orchestrate', 'runs');
+      const old = new Date(Date.now() - 8 * 864e5);
+      for (const r of ['done', 'idle', 'active']) fs.mkdirSync(path.join(runs, r, 'scratch'), { recursive: true });
+      fs.writeFileSync(path.join(runs, 'done', 'DONE'), '');
+      for (const p of ['idle/scratch', 'idle']) fs.utimesSync(path.join(runs, p), old, old);
+      fs.utimesSync(path.join(dir, 'sessions', 's1.json'), old, old);
+      const rc = runHook(['prompt'], { session_id: 's2', cwd: proj, prompt: '/frugal clean' }, { ...env, CLAUDE_PROJECT_DIR: proj });
+      assert.ok(JSON.parse(rc.stdout).reason.includes('removed 2, kept 1'));
+      assert.deepStrictEqual(fs.readdirSync(runs), ['active']);
+      assert.ok(!fs.existsSync(path.join(dir, 'sessions', 's1.json')));
+
       // Malformed stdin never crashes (exits 0; prompt emits nothing)
       const r8 = runHook(['session'], 'not json', env);
       assert.strictEqual(r8.status, 0);

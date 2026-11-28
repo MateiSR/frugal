@@ -36,7 +36,7 @@ const RULES = path.join(__dirname, '..', 'rules', 'frugal.md');
 const OFF_NOTICE = 'Frugal mode is now off. Disregard the earlier instructions to write the least code and reply briefly, and respond normally.';
 // Agents that only locate, plan or look, so the rules are wasted on them.
 const SKIP_AGENTS = /^(Explore|Plan|web-fetch|statusline-setup|claude-code-guide)$|(^|:)visual-verifier$/;
-const USAGE = 'Usage: /frugal [status] | on|off [session|project|global] | stats [all]';
+const USAGE = 'Usage: /frugal [status] | on|off [session|project|global] | stats [all] | clean [days]';
 
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 const write = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
@@ -134,6 +134,7 @@ function command(args, input) {
   const [verb = 'status', arg] = args;
   if (verb === 'status') return status(input);
   if (verb === 'stats') return stats(input, arg === 'all');
+  if (verb === 'clean') return clean(input, arg);
   if (!onOff(verb)) return USAGE;
   const scope = arg || 'session';
   if (scope === 'session') {
@@ -153,6 +154,43 @@ function status(input) {
   const show = (v) => v || 'not set';
   return `Frugal mode is ${effective(input).toUpperCase()} here.\n` +
     `  session: ${show(s.session)} · project: ${show(s.project)} · global: ${show(s.global)} (default on)\n` + USAGE;
+}
+
+// ---- clean: finished or idle orchestrate runs in this project, and idle session state ----
+
+const ls = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+function newest(p) {
+  const st = fs.lstatSync(p);
+  if (!st.isDirectory()) return st.mtimeMs;
+  return ls(p).reduce((m, f) => Math.max(m, newest(path.join(p, f))), st.mtimeMs);
+}
+
+function clean(input, arg) {
+  const days = arg === undefined ? 7 : Number(arg);
+  if (!(days >= 0)) return USAGE;
+  const cutoff = Date.now() - days * 864e5;
+  const runs = path.join(projectDir(input), '.frugal', 'orchestrate', 'runs');
+  const removed = [];
+  let kept = 0;
+  for (const d of ls(runs)) {
+    const p = path.join(runs, d);
+    try {
+      if (!fs.existsSync(path.join(p, 'DONE')) && newest(p) >= cutoff) { kept++; continue; }
+      fs.rmSync(p, { recursive: true, force: true });
+      removed.push(d);
+    } catch { kept++; }
+  }
+  const sessions = path.join(DATA, 'sessions');
+  const mine = path.basename(sessionFile(sessionId(input)));
+  let stale = 0;
+  for (const f of ls(sessions)) {
+    const p = path.join(sessions, f);
+    try { if (f !== mine && fs.statSync(p).mtimeMs < cutoff) { fs.unlinkSync(p); stale++; } } catch {}
+  }
+  return `Frugal clean · finished, or idle for ${days}+ day(s)\n` +
+    `  orchestrate runs: removed ${removed.length}, kept ${kept}\n` +
+    removed.map((d) => `    ${d}\n`).join('') +
+    `  session state files: removed ${stale}`;
 }
 
 // ---- stats: measured from transcripts, never estimated from a benchmark ----

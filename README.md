@@ -295,6 +295,8 @@ Nothing is added on ordinary prompts, and nothing at all when the mode is off. T
 /frugal on global
 /frugal stats              token usage for this session
 /frugal stats all          token usage for every session frugal has seen
+/frugal clean              remove finished orchestrate runs here, and ones idle for 7 days
+/frugal clean 3            same, with a 3-day idle limit
 ```
 
 The most specific setting wins: session, then project, then global. With nothing set, the mode is on. The reply comes from a hook, so it spends no model tokens.
