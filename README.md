@@ -332,9 +332,9 @@ Rewrites a memory file (a `CLAUDE.md`, a handoff, notes) in fewer words. The ori
 
 Defaults: `models=all`, `top=few`, `stops=plan`, `commits=package`. Commits are local only; it never pushes. This part is not benchmarked.
 
-0. **Bootstrap** — adds `.claude/worktrees/` and `.orchestrate/` to the clone's local `.git/info/exclude`. If the repo's `CLAUDE.md` has no Execution Constraints section, a researcher drafts one into `.orchestrate/CONSTRAINTS.md` for you to correct.
+0. **Bootstrap** — adds `.claude/worktrees/` and `.frugal/` to the clone's local `.git/info/exclude` and creates this run's directory, `.frugal/orchestrate/runs/<timestamp>-<slug>/`, so several sessions can orchestrate in one checkout. If the repo's `CLAUDE.md` has no Execution Constraints section, a researcher drafts one into `.frugal/orchestrate/CONSTRAINTS.md` for you to correct.
 1. **Research** — parallel read-only `researcher` agents over disjoint slices.
-2. **Plan** — written to `.orchestrate/PLAN.md` with streams, packages and Done Contracts; stops for approval by default.
+2. **Plan** — written to the run directory's `PLAN.md` with streams, packages and Done Contracts; stops for approval by default.
 3. **Warm streams** — each `stream-worker` takes a sequence of packages and is resumed with `SendMessage`, keeping its 1-hour prompt cache. Parallel worktrees only for substantial, disjoint work.
 4. **Merge** — worktree branches merged one at a time.
 5. **Acceptance** — a fresh `reviewer` runs the real end-to-end checks.

@@ -6,9 +6,9 @@ Run a multi-hour milestone without the main session's context filling up. The or
 
 ## Phases
 
-0. **Project bootstrap** — automatic. Adds local git ignores and, if the repo has no Execution Constraints, schedules a researcher to draft them.
+0. **Project bootstrap** — automatic. Adds local git ignores, creates the run directory and, if the repo has no Execution Constraints, schedules a researcher to draft them.
 1. **Research** — parallel `researcher` agents in the main checkout, disjoint slices, shared yardstick.
-2. **Plan** — the orchestrator synthesises the reports itself and writes `.orchestrate/PLAN.md`. Stops for approval unless `stops=end`.
+2. **Plan** — the orchestrator synthesises the reports itself and writes `<run>/PLAN.md`. Stops for approval unless `stops=end`.
 3. **Warm stream execution** — one `stream-worker` per stream, resumed with `SendMessage` for each next package.
 4. **Merge** — worktree branches merged one at a time; protected-file deltas applied here.
 5. **Acceptance** — a fresh `reviewer` runs the real end-to-end commands; `visual-verifier` if artifacts are visual.
@@ -42,6 +42,16 @@ Only `stream-worker` sets a cache TTL. The others use the default, because they 
 Two things used to be manual per repo and are now done by the skill at startup:
 
 - **Ignores** are appended to `<git-common-dir>/info/exclude`, which is local, shared by all worktrees and touches no tracked file.
-- **Execution Constraints** (locks, conflict-prone files, CLI wrappers, doc vaults, acceptance commands, paid-call policy) are drafted by a Phase 1 researcher into `.orchestrate/CONSTRAINTS.md` when the repo's `CLAUDE.md` has no such section. The draft is shown in the plan for approval. The skill never edits the repo's `CLAUDE.md` on its own; it offers to promote the section in the final report.
+- **Execution Constraints** (locks, conflict-prone files, CLI wrappers, doc vaults, acceptance commands, paid-call policy) are drafted by a Phase 1 researcher into `.frugal/orchestrate/CONSTRAINTS.md` when the repo's `CLAUDE.md` has no such section. The draft is shown in the plan for approval. The skill never edits the repo's `CLAUDE.md` on its own; it offers to promote the section in the final report.
+
+- **Run directory.** Every run creates `.frugal/orchestrate/runs/<YYYYMMDD-HHMMSS>-<slug>/` and keeps its `PLAN.md` and `scratch/` logs there, so any number of sessions can orchestrate in the same checkout without overwriting each other. `mkdir` without `-p` is the claim: a name collision fails and the run picks another slug. Workers and the reviewer get the absolute scratch path in their brief, so logs from worktrees land in the main checkout. Only `CONSTRAINTS.md` is shared, because it describes the repo, not a run.
+
+```text
+.frugal/orchestrate/
+  CONSTRAINTS.md
+  runs/<YYYYMMDD-HHMMSS>-<slug>/
+    PLAN.md
+    scratch/
+```
 
 `templates/project-CLAUDE-snippet.md` remains for users who prefer to write the section by hand.

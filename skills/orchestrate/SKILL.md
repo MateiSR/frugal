@@ -22,7 +22,7 @@ Your context is scarce across multi-hour runs: never read full source files, raw
 
 Read only:
 1. The user's message and any plan/handoff file they point to.
-2. Any **Execution Constraints** section in the repo's `CLAUDE.md`, else `.orchestrate/CONSTRAINTS.md` if it exists (exclusive locks, conflict-prone files, thin CLI wrappers, vault/doc paths, acceptance commands).
+2. Any **Execution Constraints** section in the repo's `CLAUDE.md`, else `.frugal/orchestrate/CONSTRAINTS.md` if it exists (exclusive locks, conflict-prone files, thin CLI wrappers, vault/doc paths, acceptance commands).
 
 Nothing else before Phase 1.
 
@@ -30,10 +30,15 @@ Nothing else before Phase 1.
 
 1. **Ignores.** Run once; it is local to this clone, covers every worktree, and touches no tracked file:
    ```bash
-   x="$(git rev-parse --git-common-dir)/info/exclude"; for p in .claude/worktrees/ .orchestrate/; do grep -qxF "$p" "$x" 2>/dev/null || echo "$p" >> "$x"; done
+   x="$(git rev-parse --git-common-dir)/info/exclude"; for p in .claude/worktrees/ .frugal/; do grep -qxF "$p" "$x" 2>/dev/null || echo "$p" >> "$x"; done
    ```
-2. **Missing Execution Constraints.** If neither startup source has them, add one extra `frugal:researcher` to Phase 1 with this yardstick: exclusive locks (GPU, GUI app, single port, database, build cache); conflict-prone files (manifests, lockfiles, shared registries, binary assets); thin CLI wrappers for external or asset calls; doc/reference vault paths; exact end-to-end acceptance command(s); any paid or external calls. Write its findings to `.orchestrate/CONSTRAINTS.md`, treat them as the constraints for this run, and list them under **Decisions for the user** in Phase 2 so they can be corrected.
-3. Never edit the repo's `CLAUDE.md` yourself. In the final report, offer to add the confirmed constraints to it as an `## Execution Constraints` section.
+2. **Run directory.** Each run owns one directory, so several sessions can orchestrate in the same checkout. Create it from the main checkout and use its absolute path, written `<run>` below, everywhere:
+   ```bash
+   run="$(git rev-parse --show-toplevel)/.frugal/orchestrate/runs/$(date +%Y%m%d-%H%M%S)-<task-slug>"; mkdir -p "${run%/*}" && mkdir "$run" "$run/scratch" && echo "$run"
+   ```
+   If `mkdir` fails the name is taken by another session: change the slug and retry. If the user points to a `PLAN.md` inside an existing run directory, reuse that directory instead. Never read, edit or delete another run's directory.
+3. **Missing Execution Constraints.** If neither startup source has them, add one extra `frugal:researcher` to Phase 1 with this yardstick: exclusive locks (GPU, GUI app, single port, database, build cache); conflict-prone files (manifests, lockfiles, shared registries, binary assets); thin CLI wrappers for external or asset calls; doc/reference vault paths; exact end-to-end acceptance command(s); any paid or external calls. Write its findings to `.frugal/orchestrate/CONSTRAINTS.md` (shared by all runs), treat them as the constraints for this run, and list them under **Decisions for the user** in Phase 2 so they can be corrected.
+4. Never edit the repo's `CLAUDE.md` yourself. In the final report, offer to add the confirmed constraints to it as an `## Execution Constraints` section.
 
 ## Agent Roster & Model Pinning
 
@@ -66,7 +71,7 @@ Define three tiers in every worker brief so workers never stall on trivial wirin
 Fan out `frugal:researcher` agents in parallel in the main checkout over disjoint slices (code modules, design docs/vault, external docs, current state) using a shared yardstick so reports are directly comparable.
 
 ### 2. Direct Synthesis & Plan
-Do **not** spawn a separate synthesis subagent. Read Phase 1's concise reports yourself, resolve contradictions (using surgical line-range reads only if needed), and write `.orchestrate/PLAN.md` (or update the user's plan file):
+Do **not** spawn a separate synthesis subagent. Read Phase 1's concise reports yourself, resolve contradictions (using surgical line-range reads only if needed), and write `<run>/PLAN.md` (or update the user's plan file):
 - **Ranked gaps** (payoff, cost, affected files, risk) and disagreements between Phase 1 reports.
 - **Stream layout & ordered packages:** sequential chains for coupled/locked work, parallel worktree streams only where justified by the minimum-weight rule, explicit file ownership, and protected files.
 - **Per-package Done Contracts:** concrete, testable pass/fail criteria and interface boundaries (avoid over-specifying line-by-line implementation).
@@ -89,7 +94,7 @@ Merge completed worktree branches into the working branch one at a time, applyin
 - If a conflict occurs, read only the conflicting hunk lines, then send resolution instructions to the owning `frugal:stream-worker` (warm via `SendMessage` if alive, else fresh) and require re-verification before merging the next branch.
 
 ### 5. Acceptance
-1. Spawn a fresh `frugal:reviewer` in the main checkout (never a worker that wrote the code). Pass the original goal, Done Contracts, commit range, carried-forward weak spots, and real end-to-end verification command(s).
+1. Spawn a fresh `frugal:reviewer` in the main checkout (never a worker that wrote the code). Pass the original goal, `<run>/scratch/`, Done Contracts, commit range, carried-forward weak spots, and real end-to-end verification command(s).
 2. If acceptance requires visual checks, dispatch `frugal:visual-verifier` on the produced artifacts and include its verdict in the acceptance record.
 3. If `frugal:reviewer` returns `FAIL`, route concrete blockers (`confidence >= 75`) back to the owning `frugal:stream-worker` (warm via `SendMessage` if alive, else fresh) to fix and commit, then re-run `frugal:reviewer` on the affected scope.
 4. Hand off to the user for human-only judgment (feel, motion, sound, taste).
@@ -101,7 +106,7 @@ Never instruct workers to bulk-read the entire plan, repo docs, or all prior rep
 1. **Stream & package goal:** stream name, package number, and numbered **Done Contract** (exact pass/fail checks).
 2. **Three-tier scope & locks:** owned files, protected files (owned by active sibling streams or conflict-prone in `CLAUDE.md`), exclusive locks, and thin CLI wrappers from `CLAUDE.md`.
 3. **Interface contract:** exact symbols, endpoints, schemas, commit hashes, and carried-forward weak spots from upstream packages.
-4. **Verification & guardrails:** how to verify, commit rule (`commits=package` or `none`), no paid calls without approval, never kill processes you did not start, never commit `.orchestrate/scratch/`.
+4. **Verification & guardrails:** how to verify, commit rule (`commits=package` or `none`), no paid calls without approval, never kill processes you did not start, the absolute scratch path `<run>/scratch/` for logs and notes.
 5. **Reply contract:** max 25 lines, data not prose — `Changed`, `Commit`, `Verified`, `Weak / Unchecked`, `Downstream Notes`, `Rotate Worker`, and `Paths`.
 
 For resumed turns via `SendMessage`, send only the delta: next package goal, Done Contract, any new upstream interface notes, and carried-forward weak spots.

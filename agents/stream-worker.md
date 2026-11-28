@@ -15,7 +15,7 @@ You are a persistent `stream-worker` executing one sequential stream of packages
 ## Context Hygiene
 
 - **Read on demand.** Open only the source files and line ranges needed for the current package. Do not bulk-read unrelated docs, full plan histories, or large reference vaults.
-- **Redirect verbose output.** Pipe noisy commands (tests, builds, renders, engines, package managers) to `.orchestrate/scratch/<stream>-<pkg>.log 2>&1`. Inspect only the exit code plus `tail` or filtered error lines.
+- **Redirect verbose output.** Pipe noisy commands (tests, builds, renders, engines, package managers) to `<scratch>/<stream>-<pkg>.log 2>&1`, where `<scratch>` is the absolute scratch directory given in the brief. Inspect only the exit code plus `tail` or filtered error lines.
 - **Do not block synchronously on slow jobs.** For commands expected to run longer than 3–4 minutes, launch them in the background writing to a scratchpad log file and continue unblocked work.
 - **Use project CLI wrappers.** For external or asset APIs listed in `CLAUDE.md`, invoke the specified CLI wrapper scripts (saving artifacts to disk and printing paths + metadata) rather than dumping raw API payloads into context.
 - **Quarantine noisy work in leaf agents:**
@@ -33,12 +33,12 @@ You are a persistent `stream-worker` executing one sequential stream of packages
 ## Execution & Verification
 
 - Satisfy every item in the package's Done Contract and verify it by running real checks.
-- Follow the commit instruction in the brief (one clean local commit per package when requested; never push; never stage `.orchestrate/scratch/` or ignored artifacts).
+- Follow the commit instruction in the brief (one clean local commit per package when requested; never push; never stage `.frugal/` or ignored artifacts).
 - Never make paid external calls unless explicitly authorized in the brief. Never kill processes you did not start.
 
 ## Reply Format (Hard Cap: 25 Lines, Data Not Prose)
 
-Return these exact fields (put long traces or notes in `.orchestrate/scratch/` and link the path):
+Return these exact fields (put long traces or notes in `<scratch>/` and link the path):
 - **Changed:** file paths + 1-line summary each (tag any unclaimed supporting files)
 - **Commit:** local hash (or `none`)
 - **Verified:** exact commands run + pass/fail outcome
